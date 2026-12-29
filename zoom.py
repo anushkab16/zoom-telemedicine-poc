@@ -4,8 +4,8 @@ Two kinds live here, and the pool can't tell them apart:
   ZoomConnection      talks to the real Zoom
   FakeZoomConnection  pretends, so everything can be tested without Zoom accounts
 
-To add Google Meet or Teams later, write another class with the same five
-functions: connect, create_meeting, is_live, end_meeting and close.
+To add Google Meet or Teams later, write another class with the same six
+functions: connect, create_meeting, is_live, end_meeting, delete_meeting and close.
 """
 import random
 import time
@@ -80,6 +80,21 @@ class ZoomConnection:
             "PUT", f"https://api.zoom.us/v2/meetings/{meeting_id}/status",
             headers={"Authorization": f"Bearer {self.token}"}, json={"action": "end"})
 
+    async def delete_meeting(self, meeting_id):
+        """Remove the meeting from Zoom, so its link stops working for everyone.
+
+        Ending is not enough: Zoom keeps an ended meeting's number usable for about 30 days.
+        Zoom refuses (error 3002) for a short while after a call ends. The caller tries again.
+        """
+        await self.connect()
+        try:
+            await self._send(
+                "DELETE", f"https://api.zoom.us/v2/meetings/{meeting_id}",
+                headers={"Authorization": f"Bearer {self.token}"})
+        except ConnectionDown as e:
+            if '"code":3001' not in str(e).replace(" ", ""):  # 3001 = already gone, which is what we want
+                raise
+
     async def close(self):
         await self.http.aclose()
 
@@ -100,6 +115,9 @@ class FakeZoomConnection:
         return False
 
     async def end_meeting(self, meeting_id):
+        pass
+
+    async def delete_meeting(self, meeting_id):
         pass
 
     async def close(self):

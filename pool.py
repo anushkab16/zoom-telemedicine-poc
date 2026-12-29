@@ -56,6 +56,17 @@ class Pool:
             raise AllDown("; ".join(problems))
         raise AllBusy()
 
+    def extend(self, booking, minutes):
+        """Give a call more time. False if someone else has booked this connection next."""
+        new_end = booking["end"] + timedelta(minutes=minutes)
+        clash = any(
+            b is not booking and b["connection"] == booking["connection"]
+            and b["start"] < new_end and booking["start"] < b["end"]
+            for b in self.bookings)
+        if not clash:
+            booking["end"] = new_end
+        return not clash
+
     def finish(self, meeting_id):
         """The call is over: free its connection. False if we don't know that meeting."""
         for booking in self.bookings:
